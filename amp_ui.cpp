@@ -5,13 +5,58 @@
 
 #define AMP_UI_URI "http://lv2plug.in/plugins/eg-amp#ui"
 
-struct MyAmpUi {
+#include "Application.hpp"
+#include "Base.hpp"
+#include "Color.hpp"
+#include "Geometry.hpp"
+#include "StandaloneWindow.hpp"
+#include "dpf/distrho/DistrhoUtils.hpp"
+
+struct AmpUiWindow : public StandaloneWindow
+{
+  AmpUiWindow(Application& app) : StandaloneWindow(app) {
+    done();
+  }
+
+  int n = 1;
+  void onDisplay() override {
+    const GraphicsContext& ctx(getGraphicsContext());
+    for (int i = 0; i < 16; i++) {
+      float x = std::rand()/(float)RAND_MAX * (float)getWidth();
+      float y = (std::rand()/(float)RAND_MAX * (float)getHeight());
+      uint8_t cr = (uint8_t)(std::rand()/(float)RAND_MAX * 255);
+      uint8_t cg = (uint8_t)(std::rand()/(float)RAND_MAX * 255);
+      uint8_t cb = (uint8_t)(std::rand()/(float)RAND_MAX * 255);
+      Rectangle<int> r(x, y, 50, 50);
+      Color(cr, cg, cb).setFor(ctx);
+      r.draw(ctx);
+    }
+    d_stdout("%d", n);
+  }
+
+  bool onMotion(const MotionEvent& e) override {
+    d_stdout("%f %f", e.pos.getX(), e.pos.getY());
+    return true;
+  }
+};
+
+struct AmpUi : public IdleCallback {
   LV2UI_Descriptor desc;
   LV2UI_Write_Function write;
   LV2UI_Controller controller;
+  Application app;
+  AmpUiWindow* win;
 
-  MyAmpUi(const LV2UI_Descriptor *desc, LV2UI_Write_Function write, LV2UI_Controller controller) {
+  void idleCallback() override {
+    win->repaint();
+  }
 
+  AmpUi(const LV2UI_Descriptor *desc, LV2UI_Write_Function write, LV2UI_Controller controller) {
+    win = new AmpUiWindow(app);
+    win->setSize(1280, 720);
+    win->setTitle("Hello DGL Window!");
+    win->addIdleCallback(this);
+    win->show();
   }
 };
 
@@ -20,19 +65,25 @@ instantiate (const struct LV2UI_Descriptor *descriptor, const char *plugin_uri, 
   std::printf("uri: %s\n", plugin_uri);
   std::printf("bundle: %s\n", bundle_path);
 
-  auto ui = new MyAmpUi(descriptor, write_function, controller);
+  auto ui = new AmpUi(descriptor, write_function, controller);
+  *widget = (void*)ui->win->getNativeWindowHandle();
   return ui;
 }
 
 void
 cleanup (LV2UI_Handle ui) {
-  delete (MyAmpUi*)ui;
+  AmpUi* _ui = reinterpret_cast<AmpUi*>(ui);
+  _ui->win->hide();
+  _ui->app.quit();
+  delete _ui;
 }
 
 static int
 ui_idle(LV2UI_Handle handle)
 {
-  // std::printf("Idling\n");
+  std::printf("Idling\n");
+  AmpUi* _ui = reinterpret_cast<AmpUi*>(handle);
+  _ui->idleCallback();
   return 0;
 }
 
