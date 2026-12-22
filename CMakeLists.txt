@@ -21,21 +21,43 @@ pkg_check_modules(LV2 REQUIRED lv2)
 
 message(STATUS "${LV2_INCLUDE_DIRS}")
 
-add_library(amp SHARED
-    amp.cpp
+include(FetchContent)
+
+FetchContent_Declare(
+  thorvg-cmake
+  GIT_REPOSITORY https://framagit.org/acidsoft/thorvg-cmake
+  GIT_TAG main
+  GIT_SHALLOW 1
+)
+FetchContent_MakeAvailable(thorvg-cmake)
+
+# add_library(amp SHARED
+#     amp.cpp
+# )
+
+add_library(galactic_ui SHARED
+    galactic_ui.cpp
 )
 
-add_library(amp_ui SHARED
-    amp_ui.cpp
-)
+target_link_libraries(galactic_ui PRIVATE dgl-opengl3 thorvg-cmake)
 
-target_link_libraries(amp_ui PRIVATE dgl-opengl3)
-
-set_target_properties(amp amp_ui
+set_target_properties(galactic_ui
     PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/simplelv2cpp.lv2"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/galactic.lv2"
     PREFIX ""
 )
 
-configure_file("manifest.ttl" "${CMAKE_BINARY_DIR}/bin/simplelv2cpp.lv2/manifest.ttl" COPYONLY)
-configure_file("amp.ttl" "${CMAKE_BINARY_DIR}/bin/simplelv2cpp.lv2/amp.ttl" COPYONLY)
+target_compile_definitions(galactic_ui PUBLIC DGL_OPENGL)
+
+configure_file("galactic.lv2/manifest.ttl" "${CMAKE_BINARY_DIR}/bin/galactic.lv2/manifest.ttl" COPYONLY)
+configure_file("galactic.lv2/Galactic.ttl" "${CMAKE_BINARY_DIR}/bin/galactic.lv2/Galactic.ttl" COPYONLY)
+configure_file("galactic.lv2/res/drawing11.svg" "${CMAKE_BINARY_DIR}/bin/galactic.lv2/res/drawing11.svg" COPYONLY)
+
+add_executable(lilv_dump
+lilv_dump.cpp)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(lilv REQUIRED lilv-0)
+
+target_include_directories(lilv_dump PUBLIC ${lilv_INCLUDE_DIRS})
+target_link_libraries(lilv_dump PUBLIC ${lilv_LIBRARIES})
